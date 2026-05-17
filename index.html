@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจัดการข้อมูลโรงเรียนวิทยาอิสลามมูลนิธิ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- HTML5 QRCode Scanner -->
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <!-- JsBarcode -->
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <!-- HTML2PDF และ SheetJS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        schoolBlue: '#0f24e3',
+                        schoolGreen: '#1df721',
+                        schoolRed: '#e81515'
+                    },
+                    fontFamily: {
+                        sans: ['Sarabun', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Sarabun', sans-serif; background-color: #f3f4f6; }
+        .sidebar-transition { transition: transform 0.3s ease-in-out; }
+        .glass-panel { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+        #reader { width: 100%; max-width: 500px; margin: 0 auto; border-radius: 0.5rem; overflow: hidden; border: 2px solid #0f24e3;}
+    </style>
+</head>
+<body class="text-gray-800 overflow-x-hidden">
+
+    <!-- LOGIN SCREEN -->
+    <div id="loginScreen" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-schoolBlue to-blue-900 px-4 z-50 fixed inset-0">
+        <div class="glass-panel p-8 rounded-2xl shadow-2xl w-full max-w-md transform transition-all">
+            <div class="mb-8 text-center">
+                <img src="https://img1.pic.in.th/images/396306_292528167530594_1190869192_nb5f3480a70990dc9.jpg" alt="Logo" class="w-32 h-32 object-cover mx-auto mb-4 rounded-full shadow-lg">
+                <h1 class="text-2xl font-bold text-schoolBlue">โรงเรียนวิทยาอิสลามมูลนิธิ</h1>
+                <p class="text-gray-500 mt-2">ระบบจัดการข้อมูลและเช็คชื่อ</p>
+            </div>
+            
+            <form id="loginForm" onsubmit="handleLogin(event)">
+                <div class="mb-4">
+                    <label class="block text-gray-700 text-sm font-bold mb-2">ชื่อผู้ใช้งาน</label>
+                    <div class="relative">
+                        <i class="fas fa-user absolute left-3 top-3 text-gray-400"></i>
+                        <input class="pl-10 shadow border rounded w-full py-3 px-3 text-gray-700 focus:ring-2 focus:ring-schoolBlue" id="username" type="text" placeholder="Username" required>
+                    </div>
+                </div>
+                <div class="mb-6">
+                    <label class="block text-gray-700 text-sm font-bold mb-2">รหัสผ่าน</label>
+                    <div class="relative">
+                        <i class="fas fa-lock absolute left-3 top-3 text-gray-400"></i>
+                        <input class="pl-10 shadow border rounded w-full py-3 px-3 text-gray-700 focus:ring-2 focus:ring-schoolBlue" id="password" type="password" placeholder="Password" required>
+                    </div>
+                </div>
+                <button class="w-full bg-schoolBlue hover:bg-blue-800 text-white font-bold py-3 px-4 rounded transition duration-200" type="submit">
+                    เข้าสู่ระบบ <i class="fas fa-sign-in-alt ml-2"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MAIN APP LAYOUT -->
+    <div id="mainApp" class="hidden h-screen flex flex-col md:flex-row w-full">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="bg-schoolBlue text-white w-64 flex-shrink-0 absolute md:relative z-40 h-full sidebar-transition -translate-x-full md:translate-x-0 shadow-xl">
+            <div class="p-4 flex items-center justify-between border-b border-blue-700">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-white flex items-center justify-center text-schoolBlue font-bold text-xs border-2 border-schoolGreen">ว.อ.ม.</div>
+                    <span class="font-bold text-lg truncate">W.I.F. School</span>
+                </div>
+                <button onclick="toggleSidebar()" class="md:hidden text-white"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            
+            <div class="p-4">
+                <p class="text-xs text-blue-300 uppercase tracking-wider mb-2 font-semibold">เมนูหลัก</p>
+                <nav class="space-y-1">
+                    <a href="#" onclick="switchMenu('dashboard')" id="nav-dashboard" class="nav-item flex items-center gap-3 py-3 px-4 rounded-lg bg-blue-800 text-white transition-colors">
+                        <i class="fas fa-chart-pie w-5 text-center"></i> Dashboard
+                    </a>
+                    <a href="#" onclick="switchMenu('scanner')" id="nav-scanner" class="nav-item flex items-center gap-3 py-3 px-4 rounded-lg hover:bg-blue-800 text-blue-100 transition-colors">
+                        <i class="fas fa-qrcode w-5 text-center text-schoolGreen"></i> สแกนเช็คชื่อ
+                    </a>
+                    <div id="admin-menus">
+                        <a href="#" onclick="switchMenu('students')" id="nav-students" class="nav-item flex items-center gap-3 py-3 px-4 rounded-lg hover:bg-blue-800 text-blue-100 transition-colors">
+                            <i class="fas fa-user-graduate w-5 text-center"></i> ข้อมูลนักเรียน
+                        </a>
+                        <a href="#" onclick="switchMenu('teachers')" id="nav-teachers" class="nav-item flex items-center gap-3 py-3 px-4 rounded-lg hover:bg-blue-800 text-blue-100 transition-colors">
+                            <i class="fas fa-chalkboard-teacher w-5 text-center"></i> ข้อมูลบุคลากร
+                        </a>
+                        <a href="#" onclick="switchMenu('activities')" id="nav-activities" class="nav-item flex items-center gap-3 py-3 px-4 rounded-lg hover:bg-blue-800 text-blue-100 transition-colors">
+                            <i class="fas fa-running w-5 text-center"></i> กิจกรรม
+                        </a>
+                        <a href="#" onclick="switchMenu('reports')" id="nav-reports" class="nav-item flex items-center gap-3 py-3 px-4 rounded-lg hover:bg-blue-800 text-blue-100 transition-colors">
+                            <i class="fas fa-file-alt w-5 text-center"></i> รายงานและสรุปผล
+                        </a>
+                    </div>
+                </nav>
+            </div>
+            
+            <div class="absolute bottom-0 w-full p-4 border-t border-blue-700 bg-blue-900">
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="w-8 h-8 rounded-full bg-schoolGreen flex items-center justify-center text-white"><i class="fas fa-user"></i></div>
+                    <div>
+                        <p id="currentUserDisplay" class="text-sm font-bold">-</p>
+                        <p id="currentRoleDisplay" class="text-xs text-blue-300">-</p>
+                    </div>
+                </div>
+                <button onclick="logout()" class="w-full py-2 text-sm text-red-300 hover:text-white hover:bg-red-600 rounded transition-colors flex items-center justify-center gap-2">
+                    <i class="fas fa-sign-out-alt"></i> ออกจากระบบ
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col h-screen overflow-hidden bg-gray-50 relative">
+            <header class="bg-white shadow-sm z-30 px-4 py-3 flex justify-between items-center h-16">
+                <div class="flex items-center gap-4">
+                    <button onclick="toggleSidebar()" class="md:hidden text-gray-600 hover:text-schoolBlue"><i class="fas fa-bars text-xl"></i></button>
+                    <h2 id="pageTitle" class="text-xl font-bold text-gray-800">Dashboard</h2>
+                </div>
+                <span class="text-sm text-gray-500 hidden sm:block" id="currentDate"></span>
+            </header>
+
+            <div class="flex-1 overflow-auto p-4 md:p-6 pb-20">
+                
+                <!-- VIEW: DASHBOARD -->
+                <div id="view-dashboard" class="view-section animate-fade-in">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                        <div class="bg-white rounded-xl shadow-sm p-4 border-l-4 border-schoolBlue flex items-center justify-between">
+                            <div><p class="text-sm text-gray-500 font-medium mb-1">นักเรียนทั้งหมด</p><h3 id="dbTotal" class="text-2xl font-bold">0</h3></div>
+                            <div class="w-12 h-12 bg-blue-100 text-schoolBlue rounded-full flex items-center justify-center text-xl"><i class="fas fa-users"></i></div>
+                        </div>
+                        <div class="bg-white rounded-xl shadow-sm p-4 border-l-4 border-schoolGreen flex items-center justify-between">
+                            <div><p class="text-sm text-gray-500 font-medium mb-1">มาเรียน (วันนี้)</p><h3 id="dbPresent" class="text-2xl font-bold">0</h3></div>
+                            <div class="w-12 h-12 bg-green-100 text-schoolGreen rounded-full flex items-center justify-center text-xl"><i class="fas fa-user-check"></i></div>
+                        </div>
+                        <div class="bg-white rounded-xl shadow-sm p-4 border-l-4 border-schoolRed flex items-center justify-between">
+                            <div><p class="text-sm text-gray-500 font-medium mb-1">ขาดเรียน</p><h3 id="dbAbsent" class="text-2xl font-bold text-gray-800">0</h3></div>
+                            <div class="w-12 h-12 bg-red-100 text-schoolRed rounded-full flex items-center justify-center text-xl"><i class="fas fa-user-times"></i></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VIEW: SCANNER -->
+                <div id="view-scanner" class="view-section hidden animate-fade-in">
+                    <div class="max-w-2xl mx-auto bg-white rounded-xl shadow-sm p-6">
+                        <div class="text-center mb-6">
+                            <h2 class="text-2xl font-bold text-schoolBlue mb-2">ระบบสแกนเช็คชื่อ</h2>
+                        </div>
+                        <div class="mb-6 flex flex-col sm:flex-row gap-4">
+                            <div class="flex-1">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">ประเภทการสแกน</label>
+                                <select id="scanType" class="w-full border rounded-lg px-4 py-2 focus:ring-schoolBlue">
+                                    <option value="lineup">เข้าแถวหน้าเสาธง</option>
+                                    <option value="zuhur">ละหมาดซุฮฺริ</option>
+                                    <option value="asr">ละหมาดอัศริ</option>
+                                    <option value="activity">เข้าร่วมกิจกรรม</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="border-4 border-dashed border-gray-200 rounded-xl p-4 bg-gray-50 mb-6">
+                            <div id="reader"></div>
+                            <div class="flex justify-center gap-4 mt-4">
+                                <button id="btnStartScan" onclick="startScanner()" class="bg-schoolBlue text-white px-6 py-2 rounded-lg font-medium hover:bg-blue-700 shadow-md"><i class="fas fa-camera mr-2"></i> เปิดกล้อง</button>
+                                <button id="btnStopScan" onclick="stopScanner()" class="bg-red-500 text-white px-6 py-2 rounded-lg font-medium hover:bg-red-600 shadow-md hidden"><i class="fas fa-stop mr-2"></i> ปิดกล้อง</button>
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <input type="text" id="manualBarcode" placeholder="หรือพิมพ์รหัสนักเรียน..." class="flex-1 border rounded-lg px-4 py-2 focus:ring-schoolBlue">
+                            <button onclick="handleManualScan()" class="bg-schoolGreen text-white px-4 py-2 rounded-lg font-medium hover:bg-green-600">บันทึก</button>
+                        </div>
+                        <div class="mt-8">
+                            <h3 class="font-bold text-gray-700 mb-3 border-b pb-2">ประวัติการสแกนล่าสุด</h3>
+                            <ul id="recentScans" class="space-y-2 max-h-40 overflow-y-auto">
+                                <li class="text-sm text-gray-500 text-center italic py-4" id="emptyLog">ยังไม่มีข้อมูลการสแกน</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VIEW: STUDENTS -->
+                <div id="view-students" class="view-section hidden animate-fade-in">
+                    <div class="bg-white rounded-xl shadow-sm overflow-hidden p-4">
+                        <div class="flex flex-col sm:flex-row justify-between mb-4 gap-2">
+                            <div class="relative w-full sm:w-64">
+                                <input type="text" onkeyup="filterTable('studentTable', this.value)" placeholder="ค้นหานักเรียน..." class="w-full pl-10 pr-4 py-2 border rounded-lg">
+                                <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                            </div>
+                            <button onclick="showStudentModal()" class="bg-schoolBlue text-white px-4 py-2 rounded-lg"><i class="fas fa-plus mr-1"></i> เพิ่ม</button>
+                        </div>
+                        <table class="w-full text-left border-collapse" id="studentTable">
+                            <thead>
+                                <tr class="bg-gray-50 text-gray-600 text-sm">
+                                    <th class="p-3 border-b">รหัส</th><th class="p-3 border-b">ชื่อ-สกุล</th><th class="p-3 border-b">ห้อง</th>
+                                    <th class="p-3 border-b">เบอร์โทร</th><th class="p-3 border-b text-center">จัดการ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="studentTableBody" class="text-sm text-gray-700"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- VIEW: TEACHERS -->
+                <div id="view-teachers" class="view-section hidden animate-fade-in">
+                    <div class="bg-white rounded-xl shadow-sm overflow-hidden p-4">
+                        <div class="flex flex-col sm:flex-row justify-between mb-4 gap-2">
+                            <div class="relative w-full sm:w-64">
+                                <input type="text" onkeyup="filterTable('teacherTable', this.value)" placeholder="ค้นหาบุคลากร..." class="w-full pl-10 pr-4 py-2 border rounded-lg">
+                                <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                            </div>
+                            <button onclick="showTeacherModal()" class="bg-schoolBlue text-white px-4 py-2 rounded-lg"><i class="fas fa-plus mr-1"></i> เพิ่มบุคลากร</button>
+                        </div>
+                        <table class="w-full text-left border-collapse" id="teacherTable">
+                            <thead>
+                                <tr class="bg-gray-50 text-gray-600 text-sm">
+                                    <th class="p-3 border-b">ชื่อ-สกุล</th><th class="p-3 border-b">ตำแหน่ง</th><th class="p-3 border-b">Login</th>
+                                    <th class="p-3 border-b text-center">Role</th><th class="p-3 border-b text-center">จัดการ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="teacherTableBody" class="text-sm text-gray-700"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- VIEW: ACTIVITIES -->
+                <div id="view-activities" class="view-section hidden animate-fade-in">
+                     <div class="bg-white rounded-xl shadow-sm overflow-hidden p-4">
+                        <div class="flex flex-col sm:flex-row justify-between mb-4 gap-2">
+                            <div class="relative w-full sm:w-64">
+                                <input type="text" onkeyup="filterTable('activityTable', this.value)" placeholder="ค้นหากิจกรรม..." class="w-full pl-10 pr-4 py-2 border rounded-lg">
+                                <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                            </div>
+                            <button onclick="showActivityModal()" class="bg-schoolGreen text-white px-4 py-2 rounded-lg"><i class="fas fa-plus mr-1"></i> สร้างกิจกรรม</button>
+                        </div>
+                        <table class="w-full text-left border-collapse" id="activityTable">
+                            <thead>
+                                <tr class="bg-gray-50 text-gray-600 text-sm">
+                                    <th class="p-3 border-b">วันที่</th><th class="p-3 border-b">ชื่อกิจกรรม</th><th class="p-3 border-b">ประเภท</th>
+                                    <th class="p-3 border-b">เป้าหมาย</th><th class="p-3 border-b text-center">จัดการ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="activityTableBody" class="text-sm text-gray-700"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- VIEW: REPORTS -->
+                <div id="view-reports" class="view-section hidden animate-fade-in">
+                    <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                        <div class="p-4 border-b flex justify-between items-center bg-gray-50">
+                            <h3 class="font-bold text-gray-800">ตารางสรุปข้อมูล</h3>
+                            <div class="flex gap-2">
+                                <button onclick="exportExcel()" class="bg-green-600 text-white px-3 py-1.5 rounded text-sm hover:bg-green-700 shadow-sm"><i class="fas fa-file-excel mr-1"></i> Excel</button>
+                                <button onclick="exportPDF()" class="bg-red-600 text-white px-3 py-1.5 rounded text-sm hover:bg-red-700 shadow-sm"><i class="fas fa-file-pdf mr-1"></i> PDF</button>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto p-4" id="printableReportArea">
+                            <div class="text-center mb-6 hidden" id="printHeader">
+                                <h2 class="text-xl font-bold text-schoolBlue">โรงเรียนวิทยาอิสลามมูลนิธิ</h2>
+                                <h3 class="text-lg">รายงานสรุปข้อมูลการเข้าร่วม</h3>
+                            </div>
+                            <table class="w-full text-left border-collapse border border-gray-200" id="reportTable">
+                                <thead>
+                                    <tr class="bg-gray-100 text-gray-700 text-sm">
+                                        <th class="p-3 border">รหัสนักเรียน</th><th class="p-3 border">ชื่อ-สกุล</th><th class="p-3 border">ห้อง</th>
+                                        <th class="p-3 border text-center">เข้าแถว (ครั้ง)</th><th class="p-3 border text-center">ละหมาด (ครั้ง)</th><th class="p-3 border text-center">กิจกรรม (ครั้ง)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="reportTableBody" class="text-sm text-gray-700"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Modals (Hidden by default) -->
+    <!-- Student Modal -->
+    <div id="studentModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl p-6 w-full max-w-lg">
+            <h3 class="text-lg font-bold mb-4">ฟอร์มข้อมูลนักเรียน</h3>
+            <form onsubmit="saveStudent(event)">
+                <input type="text" id="stdId" placeholder="รหัสประจำตัว" required class="w-full border p-2 mb-3 rounded">
+                <input type="text" id="stdName" placeholder="ชื่อ-สกุล" required class="w-full border p-2 mb-3 rounded">
+                <input type="text" id="stdRoom" placeholder="ห้อง (เช่น ม.1/1)" required class="w-full border p-2 mb-3 rounded">
+                <input type="text" id="stdPhone" placeholder="เบอร์โทร" class="w-full border p-2 mb-3 rounded">
+                <input type="text" id="stdParent" placeholder="ผู้ปกครอง" class="w-full border p-2 mb-4 rounded">
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="document.getElementById('studentModal').classList.add('hidden')" class="px-4 py-2 border rounded">ยกเลิก</button>
+                    <button type="submit" class="px-4 py-2 bg-schoolBlue text-white rounded">บันทึก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Teacher Modal -->
+    <div id="teacherModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl p-6 w-full max-w-lg">
+            <h3 class="text-lg font-bold mb-4">ฟอร์มข้อมูลบุคลากร</h3>
+            <form onsubmit="saveTeacher(event)">
+                <input type="hidden" id="tId">
+                <input type="text" id="tName" placeholder="ชื่อ-สกุล" required class="w-full border p-2 mb-3 rounded">
+                <input type="text" id="tSubject" placeholder="ตำแหน่ง" required class="w-full border p-2 mb-3 rounded">
+                <input type="text" id="tUsername" placeholder="Username (สำหรับ Login)" required class="w-full border p-2 mb-3 rounded">
+                <input type="text" id="tPassword" placeholder="Password" required class="w-full border p-2 mb-3 rounded">
+                <select id="tRole" class="w-full border p-2 mb-4 rounded">
+                    <option value="teacher">ครู (Teacher)</option>
+                    <option value="admin">ผู้ดูแลระบบ (Admin)</option>
+                </select>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="document.getElementById('teacherModal').classList.add('hidden')" class="px-4 py-2 border rounded">ยกเลิก</button>
+                    <button type="submit" class="px-4 py-2 bg-schoolBlue text-white rounded">บันทึก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Activity Modal -->
+    <div id="activityModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl p-6 w-full max-w-lg">
+            <h3 class="text-lg font-bold mb-4">สร้างกิจกรรม</h3>
+            <form onsubmit="saveActivity(event)">
+                <input type="hidden" id="actId">
+                <input type="text" id="actName" placeholder="ชื่อกิจกรรม" required class="w-full border p-2 mb-3 rounded">
+                <input type="date" id="actDate" required class="w-full border p-2 mb-3 rounded">
+                <select id="actType" class="w-full border p-2 mb-3 rounded">
+                    <option value="วิชาการ">วิชาการ</option>
+                    <option value="จิตอาสา">จิตอาสา</option>
+                    <option value="กีฬา">กีฬา</option>
+                </select>
+                <input type="text" id="actLevel" placeholder="เป้าหมาย (เช่น ม.ต้น)" required class="w-full border p-2 mb-4 rounded">
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="document.getElementById('activityModal').classList.add('hidden')" class="px-4 py-2 border rounded">ยกเลิก</button>
+                    <button type="submit" class="px-4 py-2 bg-schoolGreen text-white rounded">บันทึก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Barcode Print Modal -->
+    <div id="barcodeModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl p-6 text-center w-64">
+            <h3 class="font-bold mb-2">บัตรนักเรียน</h3>
+            <p id="bName" class="text-sm mb-4"></p>
+            <svg id="barcodeSvg"></svg>
+            <div class="mt-4 flex justify-center gap-2">
+                <button onclick="document.getElementById('barcodeModal').classList.add('hidden')" class="px-3 py-1 border rounded">ปิด</button>
+                <button onclick="window.print()" class="px-3 py-1 bg-schoolGreen text-white rounded">พิมพ์</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN LOGIC (FULL INTEGRATION) -->
+    <script>
+        // ==========================================
+        // 🔴🔴🔴 นำ URL ของ Web App มาใส่ตรงนี้ 🔴🔴🔴
+        // ==========================================
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyr9wSEK79AVLIqEM2MtHvHWR43rgQNDVjcx0nCaKnWYgb6_D718ODoEiF9wMXi8N2wJA/exec"; 
+        
+        // --- State Management ---
+        let currentUser = null; 
+        let html5QrcodeScanner = null;
+
+        // --- Core API Fetcher ---
+        async function fetchAPI(action, payload = {}) {
+            if(WEB_APP_URL === "YOUR_WEB_APP_URL_HERE") {
+                Swal.fire('ตั้งค่าไม่สมบูรณ์', 'กรุณาใส่ URL ของ Web App ในไฟล์ index.html (บรรทัดแรกสุดของแท็บสคริปต์)', 'error');
+                throw new Error("URL Missing");
+            }
+            
+            // ใช้ SweetAlert แสดง Loading เฉพาะตอนโหลดข้อมูลหนักๆ
+            if(!['scanBarcode'].includes(action)) {
+                Swal.fire({ title: 'กำลังประมวลผล...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); }});
+            }
+
+            try {
+                const response = await fetch(WEB_APP_URL, {
+                    method: 'POST',
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify({ action: action, ...payload })
+                });
+                const result = await response.json();
+                
+                if(!['scanBarcode'].includes(action)) Swal.close();
+                
+                if(result.status === 'error') {
+                    Swal.fire('ข้อผิดพลาด', result.message, 'error');
+                    throw new Error(result.message);
+                }
+                return result;
+            } catch (error) {
+                if(!['scanBarcode'].includes(action)) Swal.fire('เกิดข้อผิดพลาดในการเชื่อมต่อ', error.message, 'error');
+                throw error;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('currentDate').innerText = new Date().toLocaleDateString('th-TH', options);
+        });
+
+        // --- Auth System ---
+        async function handleLogin(e) {
+            e.preventDefault();
+            const u = document.getElementById('username').value;
+            const p = document.getElementById('password').value;
+
+            try {
+                const res = await fetchAPI('login', { username: u, password: p });
+                currentUser = { role: res.role, name: res.name };
+                
+                document.getElementById('currentUserDisplay').innerText = res.name;
+                document.getElementById('currentRoleDisplay').innerText = res.role === 'admin' ? 'ผู้ดูแลระบบ' : 'ครู/บุคลากร';
+                
+                if (res.role === 'teacher') {
+                    document.getElementById('admin-menus').style.display = 'none';
+                    switchMenu('scanner'); 
+                } else {
+                    document.getElementById('admin-menus').style.display = 'block';
+                    switchMenu('dashboard'); 
+                }
+
+                document.getElementById('loginScreen').classList.add('hidden');
+                document.getElementById('mainApp').classList.remove('hidden');
+                Swal.fire({ icon: 'success', title: 'เข้าสู่ระบบสำเร็จ', timer: 1000, showConfirmButton: false });
+            } catch(err) { }
+        }
+
+        function logout() {
+            currentUser = null;
+            document.getElementById('mainApp').classList.add('hidden');
+            document.getElementById('loginScreen').classList.remove('hidden');
+            document.getElementById('loginForm').reset();
+            if(html5QrcodeScanner) stopScanner();
+        }
+
+        // --- Navigation ---
+        const menuTitles = {
+            'dashboard': 'Dashboard ผู้บริหาร', 'scanner': 'สแกนเช็คชื่อ/กิจกรรม',
+            'students': 'ข้อมูลนักเรียน', 'teachers': 'จัดการข้อมูลบุคลากร',
+            'activities': 'ระบบจัดการกิจกรรม', 'reports': 'รายงานและสรุปผล'
+        };
+
+        function toggleSidebar() { document.getElementById('sidebar').classList.toggle('-translate-x-full'); }
+
+        async function switchMenu(viewId) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.nav-item').forEach(el => {
+                el.classList.remove('bg-blue-800', 'text-white');
+                el.classList.add('text-blue-100');
+            });
+
+            document.getElementById(`view-${viewId}`).classList.remove('hidden');
+            const activeNav = document.getElementById(`nav-${viewId}`);
+            if(activeNav) { activeNav.classList.remove('text-blue-100'); activeNav.classList.add('bg-blue-800', 'text-white'); }
+            document.getElementById('pageTitle').innerText = menuTitles[viewId];
+            if(window.innerWidth < 768) toggleSidebar();
+
+            // Load Data real-time based on view
+            if(viewId === 'dashboard') loadDashboard();
+            else if(viewId === 'students') loadStudents();
+            else if(viewId === 'teachers') loadTeachers();
+            else if(viewId === 'activities') loadActivities();
+            else if(viewId === 'reports') loadReports();
+            
+            if (viewId !== 'scanner' && html5QrcodeScanner) stopScanner();
+        }
+
+        // --- View Loaders & Renderers ---
+        async function loadDashboard() {
+            const res = await fetchAPI('getDashboard');
+            document.getElementById('dbTotal').innerText = res.data.totalStudents;
+            document.getElementById('dbPresent').innerText = res.data.presentToday;
+            document.getElementById('dbAbsent').innerText = res.data.absentToday;
+        }
+
+        async function loadStudents() {
+            const res = await fetchAPI('getStudents');
+            const tbody = document.getElementById('studentTableBody');
+            tbody.innerHTML = '';
+            res.data.forEach(std => {
+                tbody.innerHTML += `
+                    <tr class="border-b hover:bg-blue-50">
+                        <td class="p-3">${std.id}</td><td class="p-3">${std.name}</td><td class="p-3">${std.room}</td><td class="p-3">${std.phone}</td>
+                        <td class="p-3 text-center">
+                            <button onclick="generateBarcode('${std.id}', '${std.name}')" class="text-blue-500 mx-1"><i class="fas fa-barcode"></i></button>
+                            <button onclick="deleteStudent('${std.id}')" class="text-red-500 mx-1"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>`;
+            });
+        }
+
+        async function saveStudent(e) {
+            e.preventDefault();
+            const payload = {
+                id: document.getElementById('stdId').value, name: document.getElementById('stdName').value,
+                room: document.getElementById('stdRoom').value, phone: document.getElementById('stdPhone').value,
+                parent: document.getElementById('stdParent').value
+            };
+            await fetchAPI('saveStudent', { payload });
+            document.getElementById('studentModal').classList.add('hidden');
+            loadStudents();
+            Swal.fire({ icon: 'success', title: 'บันทึกสำเร็จ', timer: 1000, showConfirmButton: false });
+        }
+
+        async function deleteStudent(id) {
+            const result = await Swal.fire({ title: 'ลบข้อมูล?', icon: 'warning', showCancelButton: true });
+            if(result.isConfirmed) {
+                await fetchAPI('deleteStudent', { id });
+                loadStudents();
+                Swal.fire('ลบแล้ว', '', 'success');
+            }
+        }
+
+        async function loadTeachers() {
+            const res = await fetchAPI('getTeachers');
+            const tbody = document.getElementById('teacherTableBody');
+            tbody.innerHTML = '';
+            res.data.forEach(t => {
+                tbody.innerHTML += `
+                    <tr class="border-b hover:bg-blue-50">
+                        <td class="p-3">${t.name}</td><td class="p-3">${t.subject}</td><td class="p-3">${t.username}</td>
+                        <td class="p-3 text-center"><span class="bg-gray-100 px-2 py-1 rounded text-xs">${t.role}</span></td>
+                        <td class="p-3 text-center"><button class="text-gray-400 mx-1" title="แก้ใน Sheet"><i class="fas fa-edit"></i></button></td>
+                    </tr>`;
+            });
+        }
+
+        async function saveTeacher(e) {
+            e.preventDefault();
+            const payload = {
+                id: 't' + Date.now(), name: document.getElementById('tName').value, subject: document.getElementById('tSubject').value,
+                username: document.getElementById('tUsername').value, password: document.getElementById('tPassword').value,
+                role: document.getElementById('tRole').value
+            };
+            await fetchAPI('saveTeacher', { payload });
+            document.getElementById('teacherModal').classList.add('hidden');
+            loadTeachers();
+        }
+
+        async function loadActivities() {
+            const res = await fetchAPI('getActivities');
+            const tbody = document.getElementById('activityTableBody');
+            tbody.innerHTML = '';
+            res.data.forEach(a => {
+                tbody.innerHTML += `
+                    <tr class="border-b hover:bg-blue-50">
+                        <td class="p-3">${a.date}</td><td class="p-3">${a.name}</td><td class="p-3">${a.type}</td><td class="p-3">${a.level}</td>
+                        <td class="p-3 text-center"><button class="text-gray-400 mx-1" title="แก้ใน Sheet"><i class="fas fa-edit"></i></button></td>
+                    </tr>`;
+            });
+        }
+
+        async function saveActivity(e) {
+            e.preventDefault();
+            const payload = {
+                id: 'a' + Date.now(), name: document.getElementById('actName').value,
+                date: document.getElementById('actDate').value, type: document.getElementById('actType').value,
+                level: document.getElementById('actLevel').value
+            };
+            await fetchAPI('saveActivity', { payload });
+            document.getElementById('activityModal').classList.add('hidden');
+            loadActivities();
+        }
+
+        async function loadReports() {
+            const res = await fetchAPI('getReports');
+            const tbody = document.getElementById('reportTableBody');
+            tbody.innerHTML = '';
+            res.data.forEach(r => {
+                tbody.innerHTML += `
+                    <tr class="border-b">
+                        <td class="p-3 border">${r.id}</td><td class="p-3 border">${r.name}</td><td class="p-3 border">${r.room}</td>
+                        <td class="p-3 border text-center">${r.lineup}</td><td class="p-3 border text-center">${r.pray}</td><td class="p-3 border text-center">${r.act}</td>
+                    </tr>`;
+            });
+        }
+
+        // --- Utility Functions ---
+        function filterTable(tableId, input) {
+            const filter = input.toUpperCase();
+            const trs = document.getElementById(tableId).getElementsByTagName("tr");
+            for (let i = 1; i < trs.length; i++) {
+                const tds = trs[i].getElementsByTagName("td");
+                let display = false;
+                for(let j=0; j<tds.length; j++) {
+                    if (tds[j] && tds[j].innerText.toUpperCase().indexOf(filter) > -1) { display = true; break; }
+                }
+                trs[i].style.display = display ? "" : "none";
+            }
+        }
+
+        function showStudentModal() { document.getElementById('studentModal').classList.remove('hidden'); }
+        function showTeacherModal() { document.getElementById('teacherModal').classList.remove('hidden'); }
+        function showActivityModal() { document.getElementById('activityModal').classList.remove('hidden'); }
+        
+        function generateBarcode(id, name) {
+            document.getElementById('bName').innerText = `${id} : ${name}`;
+            JsBarcode("#barcodeSvg", id, { format: "CODE128", width: 2, height: 50 });
+            document.getElementById('barcodeModal').classList.remove('hidden');
+        }
+
+        // --- Export & Print ---
+        function exportExcel() {
+            const table = document.getElementById("reportTable");
+            const wb = XLSX.utils.table_to_book(table, {sheet: "Report"});
+            XLSX.writeFile(wb, "WIF_Report.xlsx");
+        }
+        function exportPDF() {
+            document.getElementById('printHeader').classList.remove('hidden');
+            html2pdf().set({ margin: 10, filename: 'WIF_Report.pdf', jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } })
+                .from(document.getElementById('printableReportArea')).save()
+                .then(() => document.getElementById('printHeader').classList.add('hidden'));
+        }
+
+        // --- Scanner System ---
+        function startScanner() {
+            if(html5QrcodeScanner) return;
+            document.getElementById('btnStartScan').classList.add('hidden');
+            document.getElementById('btnStopScan').classList.remove('hidden');
+
+            const callback = (text) => {
+                processScanResult(text);
+                html5QrcodeScanner.pause();
+                setTimeout(() => html5QrcodeScanner.resume(), 2500);
+            };
+
+            html5QrcodeScanner = new Html5Qrcode("reader");
+            html5QrcodeScanner.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 100 } }, callback).catch(err => {
+                Swal.fire('ข้อผิดพลาด', 'ไม่สามารถเข้าถึงกล้องได้', 'error'); stopScanner();
+            });
+        }
+
+        function stopScanner() {
+            if(html5QrcodeScanner) {
+                html5QrcodeScanner.stop().then(() => { html5QrcodeScanner.clear(); html5QrcodeScanner = null; });
+            }
+            document.getElementById('btnStartScan').classList.remove('hidden');
+            document.getElementById('btnStopScan').classList.add('hidden');
+        }
+
+        function handleManualScan() {
+            const input = document.getElementById('manualBarcode');
+            if(input.value.trim() !== '') { processScanResult(input.value.trim()); input.value = ''; }
+        }
+
+        async function processScanResult(studentId) {
+            const scanType = document.getElementById('scanType').value;
+            const scanTypeText = document.getElementById('scanType').options[document.getElementById('scanType').selectedIndex].text;
+            const date = new Date().toLocaleDateString('th-TH');
+            const time = new Date().toLocaleTimeString('th-TH');
+
+            try {
+                // ส่งข้อมูลไป Google Apps Script แบบ Real-time
+                const res = await fetchAPI('scanBarcode', { studentId, scanType, date, time });
+                
+                Swal.fire({
+                    icon: 'success', title: studentId, text: `${res.studentName} - บันทึก: ${scanTypeText}`,
+                    timer: 1500, showConfirmButton: false, position: 'top-end', toast: true
+                });
+
+                // อัปเดตรายการหน้าจอ
+                const logList = document.getElementById('recentScans');
+                if(document.getElementById('emptyLog')) logList.innerHTML = '';
+                const li = document.createElement('li');
+                li.className = 'p-2 rounded flex justify-between items-center text-sm bg-green-50 border border-green-100';
+                li.innerHTML = `<span><b class="text-schoolGreen">${studentId}</b> ${res.studentName}</span><span class="text-gray-500">${time}</span>`;
+                logList.insertBefore(li, logList.firstChild);
+
+            } catch (err) {
+                Swal.fire({
+                    icon: 'error', title: 'ไม่สำเร็จ', text: err.message,
+                    timer: 2000, showConfirmButton: false, position: 'top-end', toast: true
+                });
+            }
+        }
+    </script>
+</body>
+</html>
